@@ -1,15 +1,38 @@
 # Mistral 5 Nano (95B-A7B) EXLR8 Dense - DGX Spark Recipe (1x & 2x)
 
-Verified 1x and 2x NVIDIA DGX Spark (GB10, `sm_121`) `recipe.toml` for `mistralai/NemoChonk-Nano-95B-A7B-Preview` paired with the 1.4 GiB EXLR8 Dense overlay (`kindlingai/mistral-5-nano-95b-dense-exlr8`). Benchmarked on official **Tessera v0.8.17**; recipe resolution checked on **v0.8.17** and **v0.8.18**.
+Verified 1x and 2x NVIDIA DGX Spark (GB10, `sm_121`) Recipes 2.0 overlay (`overlays.json`, schema `2.1.0`) and standalone `recipe.toml` for `mistralai/NemoChonk-Nano-95B-A7B-Preview` paired with the 1.4 GiB EXLR8 Dense overlay (`kindlingai/mistral-5-nano-95b-dense-exlr8`). Benchmarked on official **Tessera v0.8.17**; `recipe.toml` resolution checked on **v0.8.17** and **v0.8.18**; `overlays.json` validated against Kindling `schema 2.1.0` and Tessera `main` (`v0.8.20+`).
 
 Instead of touching the 512 native MXFP4 routed experts, the 1.4 GiB overlay upgrades the 44 dense layers and pairs with MXFP8 dense compute, INT4 G32 LM head, FP8 KV cache, and tuned `sm_121` kernels (zero custom environment variables).
 
-## Quick Start (Tessera v0.8.17 / v0.8.18)
+## Quick Start - Recipes 2.0 Overlay (`overlays.json`, Tessera v0.8.20+)
+
+Layers Adapt AI Systems' verified 1x and 2x Spark tuning (`exlr8-dense` default, all 17 `sm_121` kernel knobs, adaptive MTP, and tested KV pins) on top of the official `kindling:mistral-5-nano` base definition:
+
+### 1x NVIDIA DGX Spark (auto-selects `exlr8-dense`, adaptive MTP-4, 3.67M FP8 KV, 8 slots)
+
+```bash
+tesserax --recipe kindling:mistral-5-nano --recipe-overlay git+https://github.com/adapt-ai-systems/mistral-5-nano-spark-recipe#c3e8d5d82b91facd06d310b8058d8e2b3449d592 serve
+```
+
+### 2x NVIDIA DGX Spark TP=2 over 200G RoCEv2 (auto-selects `exlr8-dense`, MTP-2, 7.34M FP8 KV, 16 slots)
+
+Set identical placeholders on both hosts (ordered rank 0 then rank 1):
+
+```bash
+export PEERS="<rank0_ip>:7340,<rank1_ip>:7340"
+export VERBS="rocep1s0f1:3,roceP2p1s0f1:3"
+
+# Start rank 1 (worker host) first, then rank 0 (API host):
+tesserax --recipe kindling:mistral-5-nano --recipe-overlay git+https://github.com/adapt-ai-systems/mistral-5-nano-spark-recipe#c3e8d5d82b91facd06d310b8058d8e2b3449d592 serve --rank 1 --ranks 2 --peers "$PEERS" --verbs "$VERBS"
+tesserax --recipe kindling:mistral-5-nano --recipe-overlay git+https://github.com/adapt-ai-systems/mistral-5-nano-spark-recipe#c3e8d5d82b91facd06d310b8058d8e2b3449d592 serve --rank 0 --ranks 2 --peers "$PEERS" --verbs "$VERBS"
+```
+
+## Quick Start - Standalone `recipe.toml` (Tessera v0.8.17 / v0.8.18)
 
 ### 1x NVIDIA DGX Spark (auto-selects `gb10x1`: adaptive MTP-4, 3.67M FP8 KV, 8 slots)
 
 ```bash
-tesserax --recipe git+https://github.com/adapt-ai-systems/mistral-5-nano-spark-recipe#59fad19cbd1e0391443957a38ad16a7ee55f36eb serve
+tesserax --recipe git+https://github.com/adapt-ai-systems/mistral-5-nano-spark-recipe#c3e8d5d82b91facd06d310b8058d8e2b3449d592 serve
 ```
 
 Or clone and run from a local directory:
@@ -21,15 +44,13 @@ tesserax --recipe ./mistral-5-nano-spark-recipe serve
 
 ### 2x NVIDIA DGX Spark TP=2 over 200G RoCEv2 (`--profile gb10x2`: MTP-2, 7.34M FP8 KV, 16 slots)
 
-Set identical placeholders on both hosts (ordered rank 0 then rank 1):
-
 ```bash
 export PEERS="<rank0_ip>:7340,<rank1_ip>:7340"
 export VERBS="rocep1s0f1:3,roceP2p1s0f1:3"
 
 # Start rank 1 (worker host) first, then rank 0 (API host):
-tesserax --recipe git+https://github.com/adapt-ai-systems/mistral-5-nano-spark-recipe#59fad19cbd1e0391443957a38ad16a7ee55f36eb --profile gb10x2 serve --rank 1 --ranks 2 --peers "$PEERS" --verbs "$VERBS"
-tesserax --recipe git+https://github.com/adapt-ai-systems/mistral-5-nano-spark-recipe#59fad19cbd1e0391443957a38ad16a7ee55f36eb --profile gb10x2 serve --rank 0 --ranks 2 --peers "$PEERS" --verbs "$VERBS"
+tesserax --recipe git+https://github.com/adapt-ai-systems/mistral-5-nano-spark-recipe#c3e8d5d82b91facd06d310b8058d8e2b3449d592 --profile gb10x2 serve --rank 1 --ranks 2 --peers "$PEERS" --verbs "$VERBS"
+tesserax --recipe git+https://github.com/adapt-ai-systems/mistral-5-nano-spark-recipe#c3e8d5d82b91facd06d310b8058d8e2b3449d592 --profile gb10x2 serve --rank 0 --ranks 2 --peers "$PEERS" --verbs "$VERBS"
 ```
 
 ## Measured Results (Official Tessera v0.8.17, Single-Boot Boundary Runs)
